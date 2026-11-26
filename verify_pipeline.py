@@ -26,7 +26,7 @@ def run_tests():
 
     df_features, tags, enc_maps, scalers = engineer_features(df_clean, encoding_strategy='One-Hot', scaling_strategy='Standard')
     assert df_features is not None
-    assert any('🟩' in tag for tag in tags.values())
+    assert any(tag == 'engineered' for tag in tags.values())
 
     X_cls, y_cls = prepare_data_for_modeling(df_features, 'loyal_customer')
     cls_res = train_baseline_model(X_cls, y_cls, model_type='RandomForest', is_classification=True)

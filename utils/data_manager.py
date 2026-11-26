@@ -24,11 +24,11 @@ def load_initial_data(uploaded_file=None):
 def compute_global_kpis(df):
     if df is None or len(df) == 0:
         return {
-            'total_records': {'label': 'Total Records', 'value': '0', 'delta': 'No Data', 'color': '#64748b'},
-            'total_budget': {'label': 'Total Budget', 'value': '$0.00', 'delta': 'N/A', 'color': '#64748b'},
-            'total_spending': {'label': 'Total Spending', 'value': '$0.00', 'delta': 'N/A', 'color': '#64748b'},
-            'net_deviation': {'label': 'Net Variance', 'value': '$0.00', 'delta': '0.0%', 'color': '#64748b'},
-            'compliance_rate': {'label': 'Compliance Rate', 'value': '0.0%', 'delta': 'Target: >70%', 'color': '#64748b'}
+            'total_records': {'label': 'Total Records', 'value': '0', 'delta': '0'},
+            'total_budget': {'label': 'Total Budget', 'value': '$0.00', 'delta': '0%'},
+            'total_spending': {'label': 'Total Spending', 'value': '$0.00', 'delta': '0%'},
+            'net_deviation': {'label': 'Net Variance', 'value': '$0.00', 'delta': '0%'},
+            'compliance_rate': {'label': 'Compliance Rate', 'value': '0.0%', 'delta': '0%'}
         }
     
     total_records = len(df)
@@ -55,39 +55,31 @@ def compute_global_kpis(df):
     else:
         comp_rate = 50.0
         
-    dev_color = '#10b981' if net_dev <= 0 else ('#f59e0b' if dev_pct < 10 else '#ef4444')
-    comp_color = '#10b981' if comp_rate >= 65 else ('#f59e0b' if comp_rate >= 50 else '#ef4444')
-    
     return {
         'total_records': {
             'label': 'Total Projects',
             'value': f"{total_records:,}",
-            'delta': 'Active projects',
-            'color': '#3b82f6'
+            'delta': f"{total_records} active"
         },
         'total_budget': {
             'label': 'Allocated Budget',
             'value': fmt_curr(tot_budget),
-            'delta': f"Avg: {fmt_curr(df[budget_col].mean()) if budget_col else '$0'}",
-            'color': '#6366f1'
+            'delta': f"avg {fmt_curr(df[budget_col].mean()) if budget_col else '$0'}"
         },
         'total_spending': {
             'label': 'Actual Spending',
             'value': fmt_curr(tot_spend),
-            'delta': f"Avg: {fmt_curr(df[spend_col].mean()) if spend_col else '$0'}",
-            'color': '#8b5cf6'
+            'delta': f"avg {fmt_curr(df[spend_col].mean()) if spend_col else '$0'}"
         },
         'net_deviation': {
             'label': 'Net Variance',
             'value': fmt_curr(net_dev),
-            'delta': f"{'+' if net_dev > 0 else ''}{dev_pct:.1f}% vs budget",
-            'color': dev_color
+            'delta': f"{'+' if net_dev > 0 else ''}{dev_pct:.1f}% vs budget"
         },
         'compliance_rate': {
             'label': 'Compliance Rate',
             'value': f"{comp_rate:.1f}%",
-            'delta': 'Target: >= 65%',
-            'color': comp_color
+            'delta': f"{comp_rate:.1f}% target"
         }
     }
 
@@ -269,33 +261,33 @@ def engineer_features(df, encoding_strategy='One-Hot', scaling_strategy='Standar
     feature_tags = {}
     
     for c in df_feat.columns:
-        feature_tags[c] = "⬜ Original"
+        feature_tags[c] = "original"
         
     if 'spending' in df_feat.columns and 'annual_income' in df_feat.columns:
         df_feat['feat_budget_variance_ratio'] = (df_feat['spending'] / (df_feat['annual_income'] + 1e-5)).round(4)
-        feature_tags['feat_budget_variance_ratio'] = "🟩 Engineered"
+        feature_tags['feat_budget_variance_ratio'] = "engineered"
         
     if 'spending' in df_feat.columns and 'headcount' in df_feat.columns:
         df_feat['feat_spending_per_headcount'] = (df_feat['spending'] / (df_feat['headcount'] + 1)).round(2)
-        feature_tags['feat_spending_per_headcount'] = "🟩 Engineered"
+        feature_tags['feat_spending_per_headcount'] = "engineered"
         
     if 'approval_days' in df_feat.columns and 'online_score' in df_feat.columns:
         df_feat['feat_procurement_friction'] = (df_feat['approval_days'] / (df_feat['online_score'] + 1.0)).round(4)
-        feature_tags['feat_procurement_friction'] = "🟩 Engineered"
+        feature_tags['feat_procurement_friction'] = "engineered"
         
     if 'risk_rating' in df_feat.columns and 'spending' in df_feat.columns:
         risk_weight_map = {'Low': 1.0, 'Medium': 1.25, 'High': 1.6, 'Critical': 2.0}
         numeric_risk = df_feat['risk_rating'].map(risk_weight_map).fillna(1.0)
         df_feat['feat_risk_weighted_spend'] = (df_feat['spending'] * numeric_risk).round(2)
-        feature_tags['feat_risk_weighted_spend'] = "🟩 Engineered"
+        feature_tags['feat_risk_weighted_spend'] = "engineered"
 
     if 'fiscal_quarter' in df_feat.columns:
         q_map = {'Q1': 1, 'Q2': 2, 'Q3': 3, 'Q4': 4}
         q_num = df_feat['fiscal_quarter'].map(q_map).fillna(1)
         df_feat['feat_quarter_sin'] = np.sin(2 * np.pi * q_num / 4.0).round(4)
         df_feat['feat_quarter_cos'] = np.cos(2 * np.pi * q_num / 4.0).round(4)
-        feature_tags['feat_quarter_sin'] = "🟩 Engineered"
-        feature_tags['feat_quarter_cos'] = "🟩 Engineered"
+        feature_tags['feat_quarter_sin'] = "engineered"
+        feature_tags['feat_quarter_cos'] = "engineered"
         
     cat_candidates = ['department', 'project_category', 'city', 'gender', 'cost_center_tier', 'risk_rating', 'fiscal_quarter']
     cat_cols_to_encode = [c for c in cat_candidates if c in df_feat.columns]
@@ -306,7 +298,7 @@ def engineer_features(df, encoding_strategy='One-Hot', scaling_strategy='Standar
             dummies = pd.get_dummies(df_feat[col], prefix=col, drop_first=False, dtype=int)
             for d_col in dummies.columns:
                 df_feat[d_col] = dummies[d_col]
-                feature_tags[d_col] = "🟦 Encoded"
+                feature_tags[d_col] = "encoded"
             encoding_maps[col] = list(dummies.columns)
             df_feat = df_feat.drop(columns=[col])
     else:
@@ -315,7 +307,7 @@ def engineer_features(df, encoding_strategy='One-Hot', scaling_strategy='Standar
             cat_map = {cat: i for i, cat in enumerate(categories)}
             ord_col = f"{col}_ordinal"
             df_feat[ord_col] = df_feat[col].map(cat_map).fillna(0).astype(int)
-            feature_tags[ord_col] = "🟦 Encoded"
+            feature_tags[ord_col] = "encoded"
             encoding_maps[col] = cat_map
             df_feat = df_feat.drop(columns=[col])
             
@@ -338,7 +330,7 @@ def engineer_features(df, encoding_strategy='One-Hot', scaling_strategy='Standar
         for i, col in enumerate(scaling_cols):
             scaled_name = f"{col}_scaled"
             df_feat[scaled_name] = np.round(scaled_vals[:, i], 4)
-            feature_tags[scaled_name] = "🟧 Scaled"
+            feature_tags[scaled_name] = "scaled"
         scalers_dict[scaling_strategy] = scaler
         
     return df_feat, feature_tags, encoding_maps, scalers_dict

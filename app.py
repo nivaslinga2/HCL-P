@@ -1,6 +1,5 @@
 import os
 import json
-import time
 import numpy as np
 import pandas as pd
 import streamlit as st
@@ -29,7 +28,6 @@ from utils.ml_pipeline import (
 
 st.set_page_config(
     page_title="Budget Deviation Predictor",
-    page_icon="💼",
     layout="wide",
     initial_sidebar_state="expanded"
 )
@@ -73,24 +71,15 @@ def render_kpi_cards(kpi_dict):
     for idx, key in enumerate(keys):
         kpi = kpi_dict.get(key, {})
         with cols[idx]:
-            accent = kpi.get('color', '#3b82f6')
-            st.markdown(f"""
-            <div class="kpi-card" style="--kpi-accent: {accent};">
-                <div class="kpi-title">{kpi.get('label', 'Metric')}</div>
-                <div class="kpi-value">{kpi.get('value', '-')}</div>
-                <div class="kpi-subtext" style="color: {accent};">
-                    <span>●</span> {kpi.get('delta', '')}
-                </div>
-            </div>
-            """, unsafe_allow_html=True)
+            st.metric(
+                label=kpi.get('label', 'Metric'),
+                value=kpi.get('value', '-'),
+                delta=kpi.get('delta', '')
+            )
 
 with st.sidebar:
-    st.markdown("""
-    <div style="text-align: center; padding: 0.5rem 0 1rem 0;">
-        <h2 style="margin: 0; color: #60a5fa; font-size: 1.4rem; font-weight: 700;">Budget Predictor</h2>
-        <p style="margin: 0.2rem 0 0 0; font-size: 0.8rem; color: #94a3b8;">Department Financial Variance</p>
-    </div>
-    """, unsafe_allow_html=True)
+    st.title("FinControl")
+    st.caption("Budget Variance & Compliance")
     
     pages = [
         "Dashboard",
@@ -108,9 +97,9 @@ with st.sidebar:
     selected_page = st.selectbox("Navigation", pages, index=default_index, key="main_navigation_select")
     st.session_state['nav_target'] = selected_page
     
-    st.markdown("---")
+    st.divider()
     
-    st.markdown("#### Data Source")
+    st.subheader("Data Source")
     uploaded_file = st.file_uploader("Upload CSV", type=['csv'])
     if uploaded_file is not None:
         df_up, src = load_initial_data(uploaded_file)
@@ -157,13 +146,13 @@ with st.sidebar:
             else:
                 budget_range = None
                 
-    st.markdown("---")
+    st.divider()
     
-    target_mode = st.radio("Prediction Task", ["Classification (loyal_customer)", "Regression (monthly_spending)"], index=0)
+    target_mode = st.radio("Prediction Target", ["Classification (loyal_customer)", "Regression (monthly_spending)"], index=0)
     is_classification_target = "Classification" in target_mode
     active_target_col = 'loyal_customer' if is_classification_target else 'monthly_spending'
     
-    st.markdown("---")
+    st.divider()
     
     if st.button("Reset State", use_container_width=True):
         st.session_state['df_clean'] = None
@@ -180,21 +169,12 @@ df_filtered = apply_global_filters(df_raw, selected_depts, selected_cities, sele
 kpis = compute_global_kpis(df_filtered)
 
 if selected_page == "Dashboard":
-    st.markdown("""
-    <div class="main-header">
-        <h1>Budget Deviation Predictor</h1>
-        <p>Analyze department spending, identify variance risks, and forecast budget compliance.</p>
-    </div>
-    """, unsafe_allow_html=True)
+    st.title("Budget Deviation Predictor")
+    st.caption("Department spending analysis and budget compliance forecasting")
     
     render_kpi_cards(kpis)
     
-    st.markdown("""
-    <div class="section-banner">
-        <h3>Quick Navigation</h3>
-        <p>Select a stage to explore or run the workflow</p>
-    </div>
-    """, unsafe_allow_html=True)
+    st.subheader("Quick Navigation")
     
     nav_col1, nav_col2, nav_col3 = st.columns(3)
     with nav_col1:
@@ -235,7 +215,7 @@ if selected_page == "Dashboard":
                     mime="text/csv"
                 )
                 
-    st.markdown("<br>", unsafe_allow_html=True)
+    st.divider()
     
     g_col1, g_col2 = st.columns(2)
     with g_col1:
@@ -246,12 +226,8 @@ if selected_page == "Dashboard":
         st.plotly_chart(plot_density_heatmap_score_vs_spending(df_filtered), use_container_width=True)
 
 elif selected_page == "Dataset & EDA":
-    st.markdown("""
-    <div class="main-header">
-        <h1>Dataset Exploration & EDA</h1>
-        <p>Inspect dataset schema, summary statistics, and feature distributions.</p>
-    </div>
-    """, unsafe_allow_html=True)
+    st.title("Dataset Exploration & EDA")
+    st.caption("Summary statistics and feature distributions")
     
     render_kpi_cards(kpis)
     
@@ -268,10 +244,10 @@ elif selected_page == "Dataset & EDA":
     with tab_summary:
         col_s1, col_s2 = st.columns(2)
         with col_s1:
-            st.markdown("#### Numerical Attributes")
+            st.subheader("Numerical Attributes")
             st.dataframe(df_filtered.describe().round(2).T, use_container_width=True)
         with col_s2:
-            st.markdown("#### Categorical Attributes")
+            st.subheader("Categorical Attributes")
             st.dataframe(df_filtered.describe(include=['object']).T, use_container_width=True)
             
     with tab_info:
@@ -299,18 +275,14 @@ elif selected_page == "Dataset & EDA":
             st.plotly_chart(plot_bar_city_counts(df_filtered, top_n=10), use_container_width=True)
 
 elif selected_page == "Missing & Outliers":
-    st.markdown("""
-    <div class="main-header">
-        <h1>Missing Values & Outlier Diagnostics</h1>
-        <p>Inspect missing values, outlier thresholds, and feature correlations.</p>
-    </div>
-    """, unsafe_allow_html=True)
+    st.title("Missing Values & Outlier Diagnostics")
+    st.caption("Missing value distribution, outlier thresholds, and correlations")
     
     render_kpi_cards(kpis)
     missing_report = generate_missing_report(df_filtered)
     
     with st.sidebar:
-        st.markdown("### Outlier Detection")
+        st.subheader("Outlier Settings")
         outlier_method = st.radio("Method", ["IQR", "Z-score"], index=0)
         if outlier_method == "IQR":
             iqr_k = st.selectbox("IQR Multiplier (k)", [1.5, 3.0], index=0)
@@ -353,12 +325,8 @@ elif selected_page == "Missing & Outliers":
             st.plotly_chart(plot_correlation_heatmap(df_filtered), use_container_width=True)
 
 elif selected_page == "Data Cleaning":
-    st.markdown("""
-    <div class="main-header">
-        <h1>Data Cleaning & Preprocessing</h1>
-        <p>Handle missing values, duplicates, and outlier capping or removal.</p>
-    </div>
-    """, unsafe_allow_html=True)
+    st.title("Data Cleaning & Preprocessing")
+    st.caption("Handle null values, duplicate records, and outliers")
     
     with st.expander("Cleaning Settings", expanded=True):
         col_c1, col_c2, col_c3 = st.columns(3)
@@ -428,12 +396,8 @@ elif selected_page == "Data Cleaning":
             st.plotly_chart(plot_box_side_by_side(df_filtered, df_clean, cmp_col), use_container_width=True)
 
 elif selected_page == "Feature Engineering":
-    st.markdown("""
-    <div class="main-header">
-        <h1>Feature Engineering</h1>
-        <p>Derive financial variance ratios, encode categories, and scale numerical inputs.</p>
-    </div>
-    """, unsafe_allow_html=True)
+    st.title("Feature Engineering")
+    st.caption("Derived variance ratios, encoding, and scaling")
     
     if st.session_state['df_clean'] is None:
         st.warning("Please clean data first or run auto-clean.")
@@ -464,18 +428,16 @@ elif selected_page == "Feature Engineering":
     df_features = st.session_state['df_features']
     tags = st.session_state['feature_tags']
 
-    tag_counts = {'🟩 Engineered': 0, '🟦 Encoded': 0, '🟧 Scaled': 0, '⬜ Original': 0}
+    tag_counts = {'engineered': 0, 'encoded': 0, 'scaled': 0, 'original': 0}
     for t in tags.values():
         tag_counts[t] = tag_counts.get(t, 0) + 1
         
     t_c1, t_c2, t_c3, t_c4 = st.columns(4)
-    t_c1.markdown(f'<div class="badge-engineered">🟩 Engineered: {tag_counts["🟩 Engineered"]}</div>', unsafe_allow_html=True)
-    t_c2.markdown(f'<div class="badge-encoded">🟦 Encoded: {tag_counts["🟦 Encoded"]}</div>', unsafe_allow_html=True)
-    t_c3.markdown(f'<div class="badge-scaled">🟧 Scaled: {tag_counts["🟧 Scaled"]}</div>', unsafe_allow_html=True)
-    t_c4.markdown(f'<span style="color:#94a3b8; font-weight:600;">⬜ Original: {tag_counts["⬜ Original"]}</span>', unsafe_allow_html=True)
+    t_c1.metric("Engineered Features", tag_counts["engineered"])
+    t_c2.metric("Encoded Features", tag_counts["encoded"])
+    t_c3.metric("Scaled Features", tag_counts["scaled"])
+    t_c4.metric("Original Features", tag_counts["original"])
 
-    st.markdown("<br>", unsafe_allow_html=True)
-    
     with st.expander("Preview Feature Matrix"):
         st.dataframe(df_features.head(10), use_container_width=True)
 
@@ -488,24 +450,20 @@ elif selected_page == "Feature Engineering":
         else:
             st.info("No scaled columns found.")
             
-        eng_cols = [c for c, t in tags.items() if t == "🟩 Engineered"]
+        eng_cols = [c for c, t in tags.items() if t == "engineered"]
         if eng_cols:
             st.plotly_chart(plot_scatter_engineered_vs_target(df_features, eng_cols[0], active_target_col), use_container_width=True)
 
     with f_chart_col2:
-        enc_cols = [c for c, t in tags.items() if t == "🟦 Encoded"]
+        enc_cols = [c for c, t in tags.items() if t == "encoded"]
         if enc_cols:
             st.plotly_chart(plot_strip_encoded_vs_target(df_features, enc_cols[0], active_target_col), use_container_width=True)
         if len(eng_cols) > 1:
             st.plotly_chart(plot_scatter_engineered_vs_target(df_features, eng_cols[1], active_target_col), use_container_width=True)
 
 elif selected_page == "Baseline Model":
-    st.markdown(f"""
-    <div class="main-header">
-        <h1>Baseline Model</h1>
-        <p>Target: <b>{target_mode}</b></p>
-    </div>
-    """, unsafe_allow_html=True)
+    st.title("Baseline Model")
+    st.caption(f"Target: {target_mode}")
     
     if st.session_state['df_features'] is None:
         st.warning("Please complete Feature Engineering first.")
@@ -557,12 +515,8 @@ elif selected_page == "Baseline Model":
         st.plotly_chart(plot_y_true_vs_y_pred(base_res['y_test'], base_res['y_pred'], is_classification=is_classification_target), use_container_width=True)
 
 elif selected_page == "Hyperparameter Tuning":
-    st.markdown(f"""
-    <div class="main-header">
-        <h1>Hyperparameter Tuning</h1>
-        <p>Target: <b>{target_mode}</b></p>
-    </div>
-    """, unsafe_allow_html=True)
+    st.title("Hyperparameter Tuning")
+    st.caption(f"Target: {target_mode}")
     
     if st.session_state['df_features'] is None:
         st.warning("Please complete Feature Engineering and Baseline Model first.")
@@ -592,10 +546,6 @@ elif selected_page == "Hyperparameter Tuning":
 
     if btn_tune:
         with st.spinner("Searching parameters..."):
-            progress_bar = st.progress(0)
-            for p in range(100):
-                time.sleep(0.004)
-                progress_bar.progress(p + 1)
             tuned = run_hyperparameter_tuning(
                 X, y,
                 model_type=tune_algo,
@@ -608,15 +558,9 @@ elif selected_page == "Hyperparameter Tuning":
 
     tuned_res = st.session_state['tuned_results']
     if tuned_res:
-        st.markdown(f"""
-        <div class="kpi-card" style="--kpi-accent: #10b981; margin: 1rem 0;">
-            <div class="kpi-title">Best Parameters</div>
-            <div class="kpi-value" style="font-size: 1.15rem;">{str(tuned_res['best_params'])}</div>
-            <div class="kpi-subtext" style="color: #34d399;">
-                Best CV Score: <b>{tuned_res['best_cv_score']:.4f}</b>
-            </div>
-        </div>
-        """, unsafe_allow_html=True)
+        st.subheader("Best Parameters")
+        st.json(tuned_res['best_params'])
+        st.metric("Best Cross-Validation Score", f"{tuned_res['best_cv_score']:.4f}")
         
         if st.button("Set as Active Model", use_container_width=True):
             st.session_state['current_model'] = tuned_res['best_model']
@@ -633,12 +577,8 @@ elif selected_page == "Hyperparameter Tuning":
                 st.plotly_chart(plot_scatter_metric_vs_param(tuned_res['results_df'], param_first[0]), use_container_width=True)
 
 elif selected_page == "Model Evaluation":
-    st.markdown(f"""
-    <div class="main-header">
-        <h1>Model Evaluation</h1>
-        <p>Target: <b>{target_mode}</b></p>
-    </div>
-    """, unsafe_allow_html=True)
+    st.title("Model Evaluation")
+    st.caption(f"Target: {target_mode}")
     
     if st.session_state['baseline_results'] is None:
         st.warning("Please run Baseline Model first.")
@@ -647,16 +587,16 @@ elif selected_page == "Model Evaluation":
     base_res = st.session_state['baseline_results']
     tuned_res = st.session_state['tuned_results']
     
-    st.markdown("### Comparison")
+    st.subheader("Comparison")
     cmp_col1, cmp_col2 = st.columns(2)
     with cmp_col1:
-        st.markdown(f"#### Baseline ({base_res['model_name']})")
+        st.markdown(f"**Baseline ({base_res['model_name']})**")
         for m_k, m_v in base_res['metrics'].items():
             st.metric(f"Baseline {m_k}", f"{m_v:.4f}")
             
     with cmp_col2:
         if tuned_res:
-            st.markdown("#### Tuned Model")
+            st.markdown("**Tuned Model**")
             for m_k, m_v in tuned_res['metrics'].items():
                 delta_val = m_v - base_res['metrics'].get(m_k, 0)
                 st.metric(f"Tuned {m_k}", f"{m_v:.4f}", delta=f"{delta_val:+.4f}")
@@ -690,12 +630,8 @@ elif selected_page == "Model Evaluation":
             st.plotly_chart(plot_residuals_vs_fitted(diag_data['predicted'], diag_data['residuals']), use_container_width=True)
 
 elif selected_page == "Pipeline Runner":
-    st.markdown("""
-    <div class="main-header">
-        <h1>Pipeline Runner</h1>
-        <p>Run cleaning, encoding, features, training, and export artifacts.</p>
-    </div>
-    """, unsafe_allow_html=True)
+    st.title("Pipeline Runner")
+    st.caption("End-to-end execution and export")
     
     with st.expander("Pipeline Steps", expanded=True):
         p_c1, p_c2, p_c3, p_c4, p_c5 = st.columns(5)
@@ -749,23 +685,17 @@ elif selected_page == "Pipeline Runner":
 
             status_box.update(label="Pipeline finished", state="complete", expanded=False)
 
-    st.markdown("### Execution Status")
+    st.subheader("Execution Status")
     stat_c1, stat_c2, stat_c3, stat_c4, stat_c5 = st.columns(5)
-    
-    def render_step_pill(title, done):
-        cls = "status-pill-success" if done else "status-pill-pending"
-        icon = "✓" if done else "•"
-        return f'<div class="{cls}"><span>{icon}</span> <span>{title}</span></div>'
-        
-    stat_c1.markdown(render_step_pill("1. Cleaning", st.session_state['df_clean'] is not None), unsafe_allow_html=True)
-    stat_c2.markdown(render_step_pill("2. Encoding", bool(st.session_state['feature_tags'])), unsafe_allow_html=True)
-    stat_c3.markdown(render_step_pill("3. Features", st.session_state['df_features'] is not None), unsafe_allow_html=True)
-    stat_c4.markdown(render_step_pill("4. Model Fit", st.session_state['current_model'] is not None), unsafe_allow_html=True)
-    stat_c5.markdown(render_step_pill("5. Evaluated", len(st.session_state['pipeline_run_history']) > 0), unsafe_allow_html=True)
+    stat_c1.metric("Cleaning", "Done" if st.session_state['df_clean'] is not None else "Pending")
+    stat_c2.metric("Encoding", "Done" if bool(st.session_state['feature_tags']) else "Pending")
+    stat_c3.metric("Features", "Done" if st.session_state['df_features'] is not None else "Pending")
+    stat_c4.metric("Model Fit", "Done" if st.session_state['current_model'] is not None else "Pending")
+    stat_c5.metric("Evaluated", "Done" if len(st.session_state['pipeline_run_history']) > 0 else "Pending")
 
     if st.session_state['baseline_results'] is not None and st.session_state['current_model'] is not None:
         m_info = st.session_state['baseline_results']
-        st.markdown("### Summary")
+        st.subheader("Summary")
         sc1, sc2, sc3 = st.columns(3)
         primary_metric_name = list(m_info['metrics'].keys())[0]
         primary_metric_val = list(m_info['metrics'].values())[0]
@@ -773,7 +703,7 @@ elif selected_page == "Pipeline Runner":
         sc2.metric("Fit Time", f"{m_info['fit_time']:.3f}s")
         sc3.metric("Features", f"{len(m_info['feature_names'])}")
 
-        st.markdown("### Export Artifacts")
+        st.subheader("Export Artifacts")
         config_dict = {
             'target_column': active_target_col,
             'is_classification': is_classification_target,
@@ -819,9 +749,3 @@ elif selected_page == "Pipeline Runner":
                 st.plotly_chart(plot_feature_importances(m_info['feature_names'], m_info['feature_importances']), use_container_width=True)
         with pl_c2:
             st.plotly_chart(plot_segments_treemap(df_filtered), use_container_width=True)
-
-st.markdown("""
-<div class="app-footer">
-    <b>Budget Deviation Predictor</b> • Departmental Financial Variance & Compliance Analytics
-</div>
-""", unsafe_allow_html=True)
